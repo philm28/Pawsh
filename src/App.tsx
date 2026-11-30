@@ -51,6 +51,8 @@ function AppRouter() {
         navigate('client-walks');
       } else if ((params.get('membership') || params.get('dogsitting')) && profile.role === 'client') {
         navigate('client-membership');
+      } else if (params.get('booking') && profile.role === 'client') {
+        navigate('client-stays');
       } else {
         navigate(homePages[profile.role]);
       }
