@@ -131,7 +131,8 @@ export type Page =
   | 'admin-walkers'
   | 'admin-requests'
   | 'admin-memberships'
-  | 'admin-settings';
+  | 'admin-settings'
+  | 'admin-stays';
 
 export interface ClientBundleSubscription {
   id: string;
@@ -187,6 +188,10 @@ export interface StayBooking {
   stripe_deposit_payment_intent_id: string | null;
   status: 'pending_deposit' | 'confirmed' | 'cancelled_refundable' | 'cancelled_nonrefundable' | 'completed';
   cancelled_at: string | null;
+  refund_outcome?: 'refunded' | 'deposit_kept' | 'no_deposit' | 'refund_failed' | null;
+  stripe_refund_id?: string | null;
+  refund_amount?: number | null;
+  refund_error?: string | null;
   created_at: string;
   // Joined fields
   client?: Profile;
@@ -199,4 +204,6 @@ export interface StayBookingDay {
   visit_date: string;
   visit_count: 3 | 4;
   day_rate: 100 | 125;
+  status?: 'scheduled' | 'cancelled';
+  cancelled_at?: string | null;
 }

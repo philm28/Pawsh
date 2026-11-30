@@ -1,14 +1,7 @@
 import { useEffect, useState } from 'react';
 import { supabase, callEdgeFunction } from '../../lib/supabase';
+import { canChargeStayBalance, stayStatusLabel } from '../../lib/stayCancellation';
 import { StayBooking } from '../../lib/types';
-
-const STATUS_LABELS: Record<StayBooking['status'], { label: string; color: string }> = {
-  pending_deposit: { label: 'Awaiting deposit', color: 'bg-gray-100 text-gray-600' },
-  confirmed: { label: 'Confirmed', color: 'bg-blue-100 text-blue-700' },
-  cancelled_refundable: { label: 'Cancelled (refunded)', color: 'bg-gray-100 text-gray-500' },
-  cancelled_nonrefundable: { label: 'Cancelled (deposit kept)', color: 'bg-red-100 text-red-600' },
-  completed: { label: 'Completed', color: 'bg-green-100 text-green-700' },
-};
 
 function formatDateStr(dateStr: string): string {
   const [y, m, d] = dateStr.split('-').map(Number);
@@ -46,8 +39,8 @@ export default function AdminStayBookings() {
       } else {
         await loadBookings();
       }
-    } catch (err: any) {
-      setActionError(err.message ?? 'Failed to charge balance.');
+    } catch (err: unknown) {
+      setActionError(err instanceof Error ? err.message : 'Failed to charge balance.');
     } finally {
       setChargingId(null);
     }
@@ -72,9 +65,10 @@ export default function AdminStayBookings() {
       ) : (
         <div className="space-y-3">
           {bookings.map((booking) => {
-            const balance = booking.total_price - booking.deposit_amount;
-            const canChargeBalance = booking.deposit_paid && !booking.balance_charged && balance > 0;
-            const status = STATUS_LABELS[booking.status];
+            const balance = Number(booking.total_price) - Number(booking.deposit_amount);
+            const canChargeBalance = canChargeStayBalance(booking);
+            const status = stayStatusLabel(booking);
+            const isCancelled = booking.status === 'cancelled_refundable' || booking.status === 'cancelled_nonrefundable';
 
             return (
               <div key={booking.id} className="border rounded-lg p-4">
@@ -95,19 +89,31 @@ export default function AdminStayBookings() {
                 <div className="grid grid-cols-3 gap-4 text-sm mb-3">
                   <div>
                     <div className="text-gray-500">Total</div>
-                    <div className="font-medium">${booking.total_price.toFixed(2)}</div>
+                    <div className="font-medium">${Number(booking.total_price).toFixed(2)}</div>
                   </div>
                   <div>
                     <div className="text-gray-500">Deposit {booking.deposit_paid ? '(paid)' : '(pending)'}</div>
-                    <div className="font-medium">${booking.deposit_amount.toFixed(2)}</div>
+                    <div className="font-medium">${Number(booking.deposit_amount).toFixed(2)}</div>
                   </div>
                   <div>
                     <div className="text-gray-500">Balance {booking.balance_charged ? '(charged)' : ''}</div>
                     <div className="font-medium">
-                      ${booking.balance_charged ? (booking.balance_amount ?? 0).toFixed(2) : balance.toFixed(2)}
+                      ${booking.balance_charged ? Number(booking.balance_amount ?? 0).toFixed(2) : balance.toFixed(2)}
                     </div>
                   </div>
                 </div>
+
+                {isCancelled && booking.cancelled_at && (
+                  <p className="text-sm text-gray-500 mb-2">
+                    Cancelled {new Date(booking.cancelled_at).toLocaleString()}
+                    {booking.refund_outcome === 'refunded' && booking.refund_amount != null
+                      ? ` · $${Number(booking.refund_amount).toFixed(2)} refunded`
+                      : ''}
+                  </p>
+                )}
+                {booking.refund_error && (
+                  <p className="text-sm text-red-600 mb-2">{booking.refund_error}</p>
+                )}
 
                 {canChargeBalance && (
                   <button
@@ -117,6 +123,10 @@ export default function AdminStayBookings() {
                   >
                     {chargingId === booking.id ? 'Charging…' : `Charge remaining balance ($${balance.toFixed(2)})`}
                   </button>
+                )}
+
+                {isCancelled && !booking.balance_charged && (
+                  <p className="text-sm text-gray-400">Balance will not be charged.</p>
                 )}
 
                 {booking.status === 'pending_deposit' && (
