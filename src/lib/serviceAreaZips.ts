@@ -8,8 +8,11 @@
 //   31-45 min  -> extended_area (+$10 flat fee per visit)
 //   > 45 min   -> too_far
 // ZIP codes are only an approximation of drive time, so these lists are deliberately
-// conservative and should be reviewed by Emma. Anything not listed is treated as
-// "too_far": the person sees the waitlist form, same as a far-away Google result.
+// conservative and should be reviewed by Emma.
+//   listed in-area ZIP            -> in_area
+//   listed extended-area ZIP      -> extended_area (+$10)
+//   other DFW-area ZIP (75/76xxx) -> "unknown": allowed to sign up, Emma confirms the area by hand
+//   ZIP outside 75xxx/76xxx       -> too_far: waitlist
 
 export type ZipAreaStatus = "in_area" | "extended_area" | "too_far" | "unknown";
 
@@ -80,7 +83,9 @@ export function classifyZip(zip: string): ZipAreaStatus {
   if (!z) return "unknown";
   if (IN_AREA_ZIPS[z]) return "in_area";
   if (EXTENDED_AREA_ZIPS[z]) return "extended_area";
-  // Any other valid ZIP is outside the listed rings.
+  // Other DFW-area ZIPs (75xxx / 76xxx): let them sign up; Emma confirms by hand.
+  if (/^7[56]\d{3}$/.test(z)) return "unknown";
+  // Clearly outside Texas / DFW.
   return "too_far";
 }
 

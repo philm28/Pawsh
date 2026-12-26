@@ -48,7 +48,9 @@ function resultFromZip(fullAddress: string, zip: string): CheckResult {
   if (status === "too_far") {
     return { ...base, withinServiceArea: false, areaStatus: "too_far", outOfAreaFee: null };
   }
-  return { ...base, withinServiceArea: false, areaStatus: "too_far", outOfAreaFee: null };
+  // Unlisted DFW-area ZIP (or no usable ZIP): don't lock the person out. Let them
+  // continue and flag it so Emma confirms the service area by hand.
+  return { ...base, withinServiceArea: true, areaStatus: "in_area", outOfAreaFee: null, needsReview: true };
 }
 
 export default function ServiceAreaChecker({ onInService, compact = false }: ServiceAreaCheckerProps) {
