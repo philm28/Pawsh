@@ -72,6 +72,7 @@ export default function RequestAccessPage() {
 function ClientSignupForm({ navigate, toast, signUp }: any) {
   const [serviceAreaConfirmed, setServiceAreaConfirmed] = useState(false);
   const [confirmedAddress, setConfirmedAddress] = useState('');
+  const [areaNeedsReview, setAreaNeedsReview] = useState(false);
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -112,6 +113,7 @@ function ClientSignupForm({ navigate, toast, signUp }: any) {
           compact
           onInService={(result) => {
             setConfirmedAddress(result.formattedAddress);
+            setAreaNeedsReview(!!result.needsReview);
             setServiceAreaConfirmed(true);
           }}
         />
@@ -125,7 +127,9 @@ function ClientSignupForm({ navigate, toast, signUp }: any) {
       <p className="text-sm text-gray-500 mb-5">Get started in under a minute — no waiting on approval.</p>
       {confirmedAddress && (
         <div className="mb-4 text-xs rounded-lg px-3 py-2 bg-[#FBF1D9] text-[#9C7A3C]">
-          Service area confirmed for {confirmedAddress}
+          {areaNeedsReview
+            ? `Thanks! We'll confirm we serve ${confirmedAddress} and follow up if needed.`
+            : `Service area confirmed for ${confirmedAddress}`}
         </div>
       )}
       <form onSubmit={handleSubmit} className="space-y-4">
