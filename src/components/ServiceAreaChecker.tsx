@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { supabase } from "../lib/supabase";
-import { classifyZip, extractZip, normalizeZip } from "../lib/serviceAreaZips";
+import { classifyZip, extractZip, formatManualAddress, normalizeZip } from "../lib/serviceAreaZips";
 
 type Prediction = { description: string; placeId: string };
 
@@ -187,7 +187,7 @@ export default function ServiceAreaChecker({ onInService, compact = false }: Ser
     setResult(null);
     setRequestSubmitted(false);
 
-    const fullAddress = extractZip(address) ? address : `${address}, TX ${zip}`;
+    const fullAddress = formatManualAddress(address, zip);
 
     // If Google is working again, prefer the real drive-time check on the typed address.
     let googleResult: CheckResult | null = null;

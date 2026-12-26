@@ -78,6 +78,18 @@ export function extractZip(address: string): string | null {
   return all.length ? all[all.length - 1][1] : null;
 }
 
+const STATE_AT_END =
+  /(?:,\s*|\s)(?:A[LKZR]|C[AOT]|D[EC]|FL|GA|HI|I[ADLN]|K[SY]|LA|M[ADEINOST]|N[CDEHJMVY]|O[HKR]|PA|RI|S[CD]|T[NX]|UT|V[AT]|W[AIVY]|Texas)$/i;
+
+/** Combine a typed street address with a ZIP without duplicating the state or an existing ZIP. */
+export function formatManualAddress(address: string, zip: string): string {
+  const trimmed = address.trim().replace(/[,\s]+$/g, "");
+  const normalized = normalizeZip(zip) ?? zip.trim();
+  if (extractZip(trimmed)) return trimmed;
+  if (STATE_AT_END.test(trimmed)) return `${trimmed} ${normalized}`;
+  return `${trimmed}, TX ${normalized}`;
+}
+
 export function classifyZip(zip: string): ZipAreaStatus {
   const z = normalizeZip(zip);
   if (!z) return "unknown";
