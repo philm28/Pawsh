@@ -18,6 +18,9 @@ const TIER_CREDIT_RATE_CENTS: Record<string, number> = {
   bundle_5: 4800,
   bundle_10: 4500,
   bundle_20: 4000,
+  bundle_5_30: 3400,
+  bundle_10_30: 3200,
+  bundle_20_30: 2800,
 };
 
 Deno.serve(async (req: Request) => {

@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { AlertCircle, Calendar, Check, Clock, Moon, Pause, Sun, Wallet, X } from 'lucide-react';
+import { AlertCircle, Check, Clock, Moon, Pause, Sun, Wallet } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import { supabase, callEdgeFunction } from '../../lib/supabase';
-import { BUNDLE_TIERS, BundleTier, DOG_SITTING_RATES, creditRateCents, creditsNeededFor } from '../../lib/bundles';
+import { BUNDLE_GROUPS, BundleTier, DOG_SITTING_RATES, bundlePlanLabel, creditRateCents, creditsNeededFor, findBundleTier, perWalkPriceCents } from '../../lib/bundles';
 import { ClientBundleSubscription, CreditLot, Dog, DogSittingBooking } from '../../lib/types';
 import Modal from '../../components/ui/Modal';
 import LoadingSpinner from '../../components/ui/LoadingSpinner';
@@ -64,6 +64,8 @@ export default function ClientMembership() {
   }, []);
 
   const totalCredits = lots.reduce((sum, l) => sum + l.remaining, 0);
+  const credits30 = lots.filter(l => (l.duration_minutes ?? 45) === 30).reduce((sum, l) => sum + l.remaining, 0);
+  const credits45 = lots.filter(l => (l.duration_minutes ?? 45) === 45).reduce((sum, l) => sum + l.remaining, 0);
   const nextExpiry = lots[0]?.expires_at;
 
   async function subscribeTo(tier: BundleTier) {
@@ -177,7 +179,7 @@ export default function ClientMembership() {
           </div>
           <div>
             <div className="font-semibold text-sm text-[#2B2620]">
-              {bundle?.status === 'active' && `${BUNDLE_TIERS.find(t => t.id === bundle.tier)?.label} plan — active`}
+              {bundle?.status === 'active' && `${bundlePlanLabel(bundle.tier)} plan — active`}
               {bundle?.status === 'paused' && 'Membership frozen'}
               {bundle?.status === 'incomplete' && 'Completing checkout…'}
               {bundle?.status === 'canceled' && 'No active membership'}
@@ -195,6 +197,11 @@ export default function ClientMembership() {
           <div className="bg-gray-50 rounded-xl px-4 py-3 flex items-center justify-between mb-3">
             <div>
               <div className="text-sm font-semibold text-[#2B2620]">{totalCredits} walk credits available</div>
+              <div className="text-xs text-gray-500 mt-0.5">
+                {credits30 > 0 && `${credits30} × 30-min`}
+                {credits30 > 0 && credits45 > 0 && ' · '}
+                {credits45 > 0 && `${credits45} × 45-min`}
+              </div>
               {nextExpiry && (
                 <div className="text-xs text-gray-500 mt-0.5">
                   Next {lots[0].remaining} expire {new Date(nextExpiry).toLocaleDateString()}
@@ -229,42 +236,50 @@ export default function ClientMembership() {
       <h2 className="font-semibold text-sm text-[#2B2620] mb-3">
         {bundle?.status === 'active' ? 'Switch plans' : 'Choose a monthly plan'}
       </h2>
-      <div className="space-y-3 mb-8">
-        {BUNDLE_TIERS.map(tier => {
-          const isCurrent = bundle?.status === 'active' && bundle.tier === tier.id;
-          const savings = (tier.regularPriceCents - tier.monthlyPriceCents) / 100;
-          return (
-            <div
-              key={tier.id}
-              className="bg-white rounded-2xl border-2 shadow-sm p-4 flex items-center justify-between"
-              style={{ borderColor: isCurrent ? '#E8CB80' : '#f3f4f6' }}
-            >
-              <div>
-                <div className="font-semibold text-sm text-[#2B2620]">{tier.label}</div>
-                <div className="text-xs text-gray-400 mt-0.5">
-                  ${(tier.monthlyPriceCents / 100).toFixed(0)}/mo · save ${savings.toFixed(0)} vs. per-walk pricing
-                </div>
-              </div>
-              {isCurrent ? (
-                <span className="flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-full" style={{ backgroundColor: '#FBF1D9', color: '#9C7A3C' }}>
-                  <Check size={12} /> Current
-                </span>
-              ) : (
-                <button
-                  onClick={() => subscribeTo(tier.id)}
-                  disabled={switching === tier.id}
-                  className="text-xs font-semibold px-4 py-2 rounded-xl text-[#2B2620] disabled:opacity-60 transition-opacity hover:opacity-90"
-                  style={{ backgroundColor: '#E8CB80' }}
-                >
-                  {switching === tier.id ? 'Loading…' : bundle?.status === 'active' ? 'Switch' : 'Subscribe'}
-                </button>
-              )}
+      <div className="space-y-6 mb-4">
+        {BUNDLE_GROUPS.map(group => (
+          <div key={group.durationMinutes}>
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-2">{group.title}</h3>
+            <div className="space-y-3">
+              {group.tiers.map(tier => {
+                const isCurrent = bundle?.status === 'active' && bundle.tier === tier.id;
+                const savings = (tier.regularPriceCents - tier.monthlyPriceCents) / 100;
+                return (
+                  <div
+                    key={tier.id}
+                    className="bg-white rounded-2xl border-2 shadow-sm p-4 flex items-center justify-between gap-3"
+                    style={{ borderColor: isCurrent ? '#E8CB80' : '#f3f4f6' }}
+                  >
+                    <div>
+                      <div className="font-semibold text-sm text-[#2B2620]">{tier.label}</div>
+                      <div className="text-xs text-gray-400 mt-0.5">
+                        ${(tier.monthlyPriceCents / 100).toFixed(0)}/mo · ${(perWalkPriceCents(tier) / 100).toFixed(0)} per {tier.durationMinutes}-min walk · save ${savings.toFixed(0)}
+                      </div>
+                    </div>
+                    {isCurrent ? (
+                      <span className="flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-full shrink-0" style={{ backgroundColor: '#FBF1D9', color: '#9C7A3C' }}>
+                        <Check size={12} /> Current
+                      </span>
+                    ) : (
+                      <button
+                        onClick={() => subscribeTo(tier.id)}
+                        disabled={switching === tier.id}
+                        className="text-xs font-semibold px-4 py-2 rounded-xl text-[#2B2620] disabled:opacity-60 transition-opacity hover:opacity-90 shrink-0"
+                        style={{ backgroundColor: '#E8CB80' }}
+                      >
+                        {switching === tier.id ? 'Loading…' : bundle?.status === 'active' ? 'Switch' : 'Subscribe'}
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
             </div>
-          );
-        })}
+          </div>
+        ))}
       </div>
       <p className="text-xs text-gray-400 mb-8">
-        Billed on the 1st of every month. Joining mid-month prorates your first charge — you're only billed for the days remaining.
+        Bundle credits book walks of the matching length. Billed on the 1st of every month. Joining mid-month prorates your first charge — you're only billed for the days remaining.
+        {bundle?.status === 'active' && findBundleTier(bundle.tier) ? ` Current plan credits are for ${findBundleTier(bundle.tier)!.durationMinutes}-minute walks.` : ''}
       </p>
 
       {/* Dog sitting */}

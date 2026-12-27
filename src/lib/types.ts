@@ -131,12 +131,13 @@ export type Page =
   | 'admin-walkers'
   | 'admin-requests'
   | 'admin-memberships'
+  | 'admin-stays'
   | 'admin-settings';
 
 export interface ClientBundleSubscription {
   id: string;
   client_id: string;
-  tier: 'bundle_5' | 'bundle_10' | 'bundle_20';
+  tier: 'bundle_5' | 'bundle_10' | 'bundle_20' | 'bundle_5_30' | 'bundle_10_30' | 'bundle_20_30';
   status: 'incomplete' | 'active' | 'past_due' | 'paused' | 'canceled';
   stripe_subscription_id: string | null;
   current_period_start: string | null;
@@ -151,7 +152,8 @@ export interface CreditLot {
   remaining: number;
   granted_at: string;
   expires_at: string;
-  source: 'subscription_grant' | 'admin_adjustment';
+  source: 'subscription_grant' | 'admin_adjustment' | 'one_time_pack';
+  duration_minutes: 30 | 45;
   voided_at: string | null;
 }
 
