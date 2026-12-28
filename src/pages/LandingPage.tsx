@@ -2,7 +2,7 @@ import { CheckCircle, ChevronRight, Clock, CreditCard, PawPrint, Shield, Star, U
 import { useNav } from '../contexts/NavContext';
 import PawLogo from '../components/ui/PawLogo';
 import ServiceAreaChecker from '../components/ServiceAreaChecker';
-import { BUNDLE_TIERS, DOG_SITTING_RATES } from '../lib/bundles';
+import { BUNDLE_GROUPS, DOG_SITTING_RATES, perWalkPriceCents } from '../lib/bundles';
 
 export default function LandingPage() {
   const { navigate } = useNav();
@@ -204,14 +204,22 @@ export default function LandingPage() {
           {/* Monthly bundles */}
           <div className="text-center mt-16 mb-8">
             <h3 className="font-serif text-2xl font-bold text-[#2B2620] mb-2">Monthly walk bundles</h3>
-            <p className="text-gray-500 max-w-xl mx-auto text-sm">Prepay for the month and save on every walk. Billed automatically on the 1st — join mid-month and your first charge is simply prorated for the days remaining.</p>
+            <p className="text-gray-500 max-w-xl mx-auto text-sm">Prepay for the month and save on every walk. Choose 30-minute or 45-minute walks. Billed automatically on the 1st — join mid-month and your first charge is simply prorated for the days remaining.</p>
           </div>
-          <div className="grid sm:grid-cols-3 gap-5 max-w-3xl mx-auto">
-            {BUNDLE_TIERS.map(tier => (
-              <div key={tier.id} className="bg-white rounded-2xl border-2 p-6 text-center" style={{ borderColor: '#e5e5e5' }}>
-                <div className="text-sm font-semibold text-gray-500 mb-2">{tier.label}</div>
-                <div className="text-3xl font-black text-[#2B2620] mb-1">${(tier.monthlyPriceCents / 100).toFixed(0)}</div>
-                <div className="text-xs text-gray-400">per month</div>
+          <div className="space-y-10 max-w-3xl mx-auto">
+            {BUNDLE_GROUPS.map(group => (
+              <div key={group.durationMinutes}>
+                <h4 className="font-semibold text-[#2B2620] text-center mb-4">{group.title}</h4>
+                <div className="grid sm:grid-cols-3 gap-5">
+                  {group.tiers.map(tier => (
+                    <div key={tier.id} className="bg-white rounded-2xl border-2 p-6 text-center" style={{ borderColor: '#e5e5e5' }}>
+                      <div className="text-sm font-semibold text-gray-500 mb-2">{tier.label}</div>
+                      <div className="text-3xl font-black text-[#2B2620] mb-1">${(tier.monthlyPriceCents / 100).toFixed(0)}</div>
+                      <div className="text-xs text-gray-400">per month</div>
+                      <div className="text-xs text-gray-500 mt-2">${(perWalkPriceCents(tier) / 100).toFixed(0)} per {tier.durationMinutes}-min walk</div>
+                    </div>
+                  ))}
+                </div>
               </div>
             ))}
           </div>

@@ -115,6 +115,48 @@ async function handleEvent(event: Stripe.Event) {
           .eq('id', session.metadata.booking_id);
       }
 
+      // Extended-stay deposit paid — confirm the booking and capture the payment method
+      // (and customer) so charge-stay-balance can reuse them for the off-session balance charge later.
+      if (session.metadata?.booking_type === 'stay_deposit' && session.metadata?.booking_id) {
+        try {
+          const pi = await stripe.paymentIntents.retrieve(session.payment_intent as string);
+          await supabase
+            .from('stay_bookings')
+            .update({
+              deposit_paid: true,
+              status: 'confirmed',
+              stripe_customer_id: session.customer as string,
+              stripe_payment_method_id: pi.payment_method as string,
+            })
+            .eq('id', session.metadata.booking_id);
+        } catch (error) {
+          console.error('Error confirming stay deposit:', error);
+        }
+      }
+
+      // Walk pack one-time payment (1-4 individual 45-min walk credits, no subscription) —
+      // grant credits the same way a subscription renewal does, so booking a walk
+      // afterwards uses the exact same book_walk_with_credit path either way.
+      if (session.metadata?.pack_quantity && session.metadata?.client_id) {
+        const qty = parseInt(session.metadata.pack_quantity, 10);
+        const expiresDays = parseInt(session.metadata.pack_expires_days ?? '90', 10);
+        if (qty > 0) {
+          const expiresAt = new Date(Date.now() + expiresDays * 24 * 60 * 60 * 1000).toISOString();
+          const { error: packError } = await supabase.from('credit_lots').insert({
+            client_id: session.metadata.client_id,
+            amount: qty,
+            remaining: qty,
+            expires_at: expiresAt,
+            source: 'one_time_pack',
+            duration_minutes: 45,
+            stripe_invoice_id: session.id, // unique per checkout session — keeps this idempotent against webhook retries
+          });
+          if (packError && packError.code !== '23505') {
+            console.error('Error granting walk pack credits:', packError);
+          }
+        }
+      }
+
       try {
         // Extract the necessary information from the session
         const {
@@ -216,7 +258,14 @@ async function syncCustomerFromStripe(customerId: string) {
 }
 
 // Bundle tier config — keep in sync with src/lib/bundles.ts
-const TIER_WALKS: Record<string, number> = { bundle_5: 5, bundle_10: 10, bundle_20: 20 };
+const TIER_WALKS: Record<string, number> = {
+  bundle_5: 5, bundle_10: 10, bundle_20: 20,
+  bundle_5_30: 5, bundle_10_30: 10, bundle_20_30: 20,
+};
+const TIER_DURATION: Record<string, 30 | 45> = {
+  bundle_5: 45, bundle_10: 45, bundle_20: 45,
+  bundle_5_30: 30, bundle_10_30: 30, bundle_20_30: 30,
+};
 
 async function getClientIdForCustomer(customerId: string): Promise<string | null> {
   const { data } = await supabase
@@ -264,7 +313,8 @@ async function grantBundleCredits(customerId: string, invoice: Stripe.Invoice) {
   if (!bundle) return;
 
   const walksIncluded = TIER_WALKS[bundle.tier];
-  if (!walksIncluded) return;
+  const durationMinutes = TIER_DURATION[bundle.tier];
+  if (!walksIncluded || !durationMinutes) return;
 
   const expiresAt = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString();
 
@@ -275,6 +325,7 @@ async function grantBundleCredits(customerId: string, invoice: Stripe.Invoice) {
     remaining: walksIncluded,
     expires_at: expiresAt,
     source: 'subscription_grant',
+    duration_minutes: durationMinutes,
     stripe_invoice_id: invoice.id,
   });
 

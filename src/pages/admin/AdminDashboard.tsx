@@ -116,7 +116,6 @@ export default function AdminDashboard() {
   const tomorrowStr = tomorrow.toISOString().split('T')[0];
   const todayStr = now.toISOString().split('T')[0];
 
-  const walksThisWeek = walks.filter(w => new Date(w.scheduled_date) >= weekStart && w.status !== 'cancelled').length;
   const walksThisMonth = walks.filter(w => new Date(w.scheduled_date) >= monthStart && w.status !== 'cancelled').length;
   const totalClients = new Set(walks.map(w => w.client_id)).size;
   const walksTomorrow = walks.filter(w => w.scheduled_date === tomorrowStr && w.status !== 'cancelled').length;

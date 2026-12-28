@@ -9,10 +9,13 @@ const corsHeaders = {
 };
 
 // Bundle tier config — keep in sync with src/lib/bundles.ts
-const TIERS: Record<string, { walksIncluded: number; monthlyPriceCents: number; label: string }> = {
-  bundle_5: { walksIncluded: 5, monthlyPriceCents: 24000, label: "5 Walks / mo" },
-  bundle_10: { walksIncluded: 10, monthlyPriceCents: 45000, label: "10 Walks / mo" },
-  bundle_20: { walksIncluded: 20, monthlyPriceCents: 80000, label: "20 Walks / mo" },
+const TIERS: Record<string, { walksIncluded: number; monthlyPriceCents: number; durationMinutes: 30 | 45; label: string }> = {
+  bundle_5: { walksIncluded: 5, monthlyPriceCents: 24000, durationMinutes: 45, label: "5 × 45-min walks / mo" },
+  bundle_10: { walksIncluded: 10, monthlyPriceCents: 45000, durationMinutes: 45, label: "10 × 45-min walks / mo" },
+  bundle_20: { walksIncluded: 20, monthlyPriceCents: 80000, durationMinutes: 45, label: "20 × 45-min walks / mo" },
+  bundle_5_30: { walksIncluded: 5, monthlyPriceCents: 17000, durationMinutes: 30, label: "5 × 30-min walks / mo" },
+  bundle_10_30: { walksIncluded: 10, monthlyPriceCents: 32000, durationMinutes: 30, label: "10 × 30-min walks / mo" },
+  bundle_20_30: { walksIncluded: 20, monthlyPriceCents: 56000, durationMinutes: 30, label: "20 × 30-min walks / mo" },
 };
 
 function nextFirstOfMonthUnix(): number {

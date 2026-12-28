@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Wallet, Search, X, Plus, Minus, PawPrint } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
-import { BUNDLE_TIERS } from '../../lib/bundles';
+import { bundlePlanLabel } from '../../lib/bundles';
 import { ClientBundleSubscription, CreditLot, DogSittingBooking, Profile } from '../../lib/types';
 import LoadingSpinner from '../../components/ui/LoadingSpinner';
 import Modal from '../../components/ui/Modal';
@@ -10,6 +10,8 @@ import { useToast } from '../../contexts/ToastContext';
 interface ClientRow extends Profile {
   bundle: ClientBundleSubscription | null;
   totalCredits: number;
+  credits30: number;
+  credits45: number;
   nextExpiry: string | null;
 }
 
@@ -31,6 +33,7 @@ export default function AdminMemberships() {
   const [adjustAmount, setAdjustAmount] = useState('');
   const [adjustReason, setAdjustReason] = useState('');
   const [adjustDirection, setAdjustDirection] = useState<'add' | 'remove'>('add');
+  const [adjustDuration, setAdjustDuration] = useState<30 | 45>(45);
   const [saving, setSaving] = useState(false);
 
   async function load() {
@@ -59,6 +62,8 @@ export default function AdminMemberships() {
         ...p,
         bundle: bundleByClient.get(p.id) ?? null,
         totalCredits: lots.reduce((sum, l) => sum + l.remaining, 0),
+        credits30: lots.filter(l => (l.duration_minutes ?? 45) === 30).reduce((sum, l) => sum + l.remaining, 0),
+        credits45: lots.filter(l => (l.duration_minutes ?? 45) === 45).reduce((sum, l) => sum + l.remaining, 0),
         nextExpiry: lots[0]?.expires_at ?? null,
       };
     });
@@ -90,6 +95,7 @@ export default function AdminMemberships() {
     setAdjustDirection(direction);
     setAdjustAmount('');
     setAdjustReason('');
+    setAdjustDuration(45);
   }
 
   async function submitAdjustment() {
@@ -108,19 +114,21 @@ export default function AdminMemberships() {
         remaining: amount,
         expires_at: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString(),
         source: 'admin_adjustment',
+        duration_minutes: adjustDuration,
         voided_reason: adjustReason || null,
       });
       if (error) {
         toast('Failed to add credits.', 'error');
       } else {
-        toast(`Added ${amount} credit(s) for ${adjustingClient.full_name}.`, 'success');
+        toast(`Added ${amount} × ${adjustDuration}-min credit(s) for ${adjustingClient.full_name}.`, 'success');
       }
     } else {
-      // Deduct FIFO from existing unexpired lots
+      // Deduct FIFO from existing unexpired lots of the selected duration
       const { data: lotRows } = await supabase
         .from('credit_lots')
         .select('id, remaining')
         .eq('client_id', adjustingClient.id)
+        .eq('duration_minutes', adjustDuration)
         .is('voided_at', null)
         .gt('remaining', 0)
         .order('expires_at', { ascending: true });
@@ -133,9 +141,9 @@ export default function AdminMemberships() {
         toDeduct -= take;
       }
       if (toDeduct > 0) {
-        toast(`Removed ${amount - toDeduct} credit(s) — client only had that many available.`, 'info');
+        toast(`Removed ${amount - toDeduct} × ${adjustDuration}-min credit(s) — client only had that many available.`, 'info');
       } else {
-        toast(`Removed ${amount} credit(s) for ${adjustingClient.full_name}.`, 'success');
+        toast(`Removed ${amount} × ${adjustDuration}-min credit(s) for ${adjustingClient.full_name}.`, 'success');
       }
     }
 
@@ -185,10 +193,14 @@ export default function AdminMemberships() {
                 {client.bundle ? (
                   <>
                     <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${STATUS_STYLES[client.bundle.status]}`}>
-                      {BUNDLE_TIERS.find(t => t.id === client.bundle!.tier)?.label ?? client.bundle.tier} · {client.bundle.status}
+                      {bundlePlanLabel(client.bundle.tier)} · {client.bundle.status}
                     </span>
                     {client.totalCredits > 0 && (
-                      <span className="text-xs text-gray-400">{client.totalCredits} credits</span>
+                      <span className="text-xs text-gray-400">
+                        {client.credits30 > 0 && `${client.credits30}×30m`}
+                        {client.credits30 > 0 && client.credits45 > 0 && ' · '}
+                        {client.credits45 > 0 && `${client.credits45}×45m`}
+                      </span>
                     )}
                   </>
                 ) : (
@@ -268,6 +280,24 @@ export default function AdminMemberships() {
         }
       >
         <div className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1.5">Walk length</label>
+            <div className="grid grid-cols-2 gap-2">
+              {([30, 45] as const).map(d => (
+                <button
+                  key={d}
+                  type="button"
+                  onClick={() => setAdjustDuration(d)}
+                  className="py-2.5 rounded-xl border-2 text-sm font-medium transition-all"
+                  style={adjustDuration === d
+                    ? { borderColor: '#E8CB80', color: '#9C7A3C', backgroundColor: '#FBF1D9' }
+                    : { borderColor: '#e5e7eb', color: '#4b5563' }}
+                >
+                  {d} min
+                </button>
+              ))}
+            </div>
+          </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1.5">Number of credits</label>
             <input

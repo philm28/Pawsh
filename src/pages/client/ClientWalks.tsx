@@ -38,7 +38,8 @@ export default function ClientWalks() {
   const [time, setTime] = useState('');
   const [duration, setDuration] = useState<30 | 45>(30);
   const [clientNotes, setClientNotes] = useState('');
-  const [availableCredits, setAvailableCredits] = useState(0);
+  const [credits30, setCredits30] = useState(0);
+  const [credits45, setCredits45] = useState(0);
   const [showBuyPack, setShowBuyPack] = useState(false);
   const [packQty, setPackQty] = useState(1);
   const [buyingPack, setBuyingPack] = useState(false);
@@ -47,12 +48,14 @@ export default function ClientWalks() {
     if (!profile) return;
     const { data } = await supabase
       .from('credit_lots')
-      .select('remaining')
+      .select('remaining, duration_minutes')
       .eq('client_id', profile.id)
       .is('voided_at', null)
       .gt('remaining', 0)
       .gt('expires_at', new Date().toISOString());
-    setAvailableCredits((data ?? []).reduce((sum, l) => sum + l.remaining, 0));
+    const lots = data ?? [];
+    setCredits30(lots.filter(l => (l.duration_minutes ?? 45) === 30).reduce((sum, l) => sum + l.remaining, 0));
+    setCredits45(lots.filter(l => (l.duration_minutes ?? 45) === 45).reduce((sum, l) => sum + l.remaining, 0));
   }
 
   async function loadData() {
@@ -186,7 +189,8 @@ export default function ClientWalks() {
     // Spend a credit directly when the client has one — no Stripe involved,
     // the walk is confirmed immediately. This is the same path whether the
     // credit came from a subscription or a one-time walk pack.
-    if (availableCredits > 0) {
+    const matchingCredits = duration === 30 ? credits30 : credits45;
+    if (matchingCredits > 0) {
       const { error } = await supabase.rpc('book_walk_with_credit', {
         p_client_id: profile!.id,
         p_dog_id: dogId,
@@ -294,6 +298,7 @@ export default function ClientWalks() {
     }
   }
 
+  const matchingCredits = duration === 30 ? credits30 : credits45;
   const today = new Date().toISOString().split('T')[0];
 
   function isPastCancelDeadline(walk: Walk) {
@@ -645,9 +650,9 @@ export default function ClientWalks() {
           >
             <CreditCard size={16} />
             {checkingOut
-              ? (availableCredits > 0 ? 'Booking…' : 'Redirecting to checkout…')
-              : availableCredits > 0
-                ? `Book with Credit (${availableCredits} left)`
+              ? (matchingCredits > 0 ? 'Booking…' : 'Redirecting to checkout…')
+              : matchingCredits > 0
+                ? `Book with Credit (${matchingCredits} left)`
                 : `Proceed to Payment · $${duration === 30 ? price30 : price45}`}
           </button>
         }
@@ -658,7 +663,16 @@ export default function ClientWalks() {
           </div>
         ) : (
           <form id="schedule-form" onSubmit={scheduleWalk} className="space-y-4">
-            {availableCredits === 0 && (
+            {(credits30 > 0 || credits45 > 0) && (
+              <div className="bg-gray-50 rounded-xl px-4 py-3 text-xs text-gray-600">
+                {credits30 > 0 && <div>{credits30} × 30-min credit{credits30 === 1 ? '' : 's'} available</div>}
+                {credits45 > 0 && <div>{credits45} × 45-min credit{credits45 === 1 ? '' : 's'} available</div>}
+                {matchingCredits === 0 && (
+                  <div className="mt-1">No {duration}-min credits left — this booking pays per walk via Stripe.</div>
+                )}
+              </div>
+            )}
+            {credits30 === 0 && credits45 === 0 && (
               <div className="bg-gray-50 rounded-xl px-4 py-3 text-xs text-gray-600 flex items-center justify-between gap-2">
                 <span>No walk credits available — booking below pays per walk via Stripe.</span>
                 <button
@@ -720,7 +734,11 @@ export default function ClientWalks() {
                     }
                   >
                     <div>{d} min</div>
-                    <div className="text-xs opacity-70 mt-0.5">${d === 30 ? price30 : price45}</div>
+                    <div className="text-xs opacity-70 mt-0.5">
+                      {(d === 30 ? credits30 : credits45) > 0
+                        ? `${d === 30 ? credits30 : credits45} credit${(d === 30 ? credits30 : credits45) === 1 ? '' : 's'}`
+                        : `$${d === 30 ? price30 : price45}`}
+                    </div>
                   </button>
                 ))}
               </div>
@@ -740,7 +758,9 @@ export default function ClientWalks() {
             </div>
             <div className="bg-gray-50 rounded-xl px-4 py-3 flex items-center gap-2 text-xs text-gray-500">
               <CreditCard size={13} />
-              You'll be redirected to Stripe to complete payment securely.
+              {matchingCredits > 0
+                ? `This ${duration}-min walk will use one matching credit.`
+                : "You'll be redirected to Stripe to complete payment securely."}
             </div>
           </form>
         )}
@@ -764,7 +784,7 @@ export default function ClientWalks() {
       >
         <div className="space-y-4">
           <p className="text-sm text-gray-500">
-            Buy 1-4 individual walks in one purchase. Each one becomes a credit you can schedule
+            Buy 1-4 individual 45-minute walks in one purchase. Each one becomes a 45-min credit you can schedule
             any time over the next 90 days — no subscription required.
           </p>
           <div>
