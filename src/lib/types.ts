@@ -11,6 +11,13 @@ export interface Profile {
   created_at: string;
 }
 
+export interface ProfilePublic {
+  id: string;
+  full_name: string | null;
+  role: Role;
+  created_at: string;
+}
+
 export interface Dog {
   id: string;
   owner_id: string;
@@ -52,8 +59,8 @@ export interface Walk {
   created_at: string;
   // Joined fields
   dog?: Dog;
-  client?: Profile;
-  walker?: Profile;
+  client?: Profile | ProfilePublic;
+  walker?: Profile | ProfilePublic;
 }
 
 export interface WalkRating {

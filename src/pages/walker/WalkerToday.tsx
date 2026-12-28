@@ -4,6 +4,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import { supabase, callEdgeFunction } from '../../lib/supabase';
 import { Walk } from '../../lib/types';
+import { attachWalkPublicProfiles } from '../../lib/profilePublic';
 import StatusBadge from '../../components/ui/StatusBadge';
 import Modal from '../../components/ui/Modal';
 import LoadingSpinner from '../../components/ui/LoadingSpinner';
@@ -27,13 +28,13 @@ export default function WalkerToday() {
     const today = new Date().toISOString().split('T')[0];
     const { data } = await supabase
       .from('walks')
-      .select('*, dog:dogs(*), client:profiles!client_id(*)')
+      .select('*, dog:dogs(*)')
       .eq('walker_id', profile!.id)
       .eq('payment_status', 'paid')
       .eq('scheduled_date', today)
       .in('status', ['assigned', 'in_progress'])
       .order('scheduled_time', { ascending: true });
-    if (data) setWalks(data as Walk[]);
+    if (data) setWalks(await attachWalkPublicProfiles(data as Walk[], ['client']));
     setLoading(false);
   }
 
@@ -122,18 +123,13 @@ export default function WalkerToday() {
     else {
       toast('Walk completed!', 'success');
 
-      // Notify the client by email — best-effort, doesn't block the flow if it fails
-      const client = completeWalk.client as { email: string; full_name: string | null } | undefined;
-      if (client?.email) {
-        callEdgeFunction('notify-walk-completed', {
-          client_email: client.email,
-          client_name: client.full_name,
-          dog_name: completeWalk.dog?.name ?? 'Your dog',
-          scheduled_date: completeWalk.scheduled_date,
-          walker_notes: notes || null,
-          photo_url,
-        }).catch(() => {});
-      }
+      // Notify the client by email — the edge function looks up the address
+      // with the service role so the browser never needs another user's email.
+      callEdgeFunction('notify-walk-completed', {
+        walk_id: completeWalk.id,
+        walker_notes: notes || null,
+        photo_url,
+      }).catch(() => {});
 
       setCompleteWalk(null);
       setNotes('');

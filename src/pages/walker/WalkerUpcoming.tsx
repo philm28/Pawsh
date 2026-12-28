@@ -3,6 +3,7 @@ import { Clock, Dog, FileText, MapPin, PawPrint } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { supabase } from '../../lib/supabase';
 import { Walk } from '../../lib/types';
+import { attachWalkPublicProfiles } from '../../lib/profilePublic';
 import StatusBadge from '../../components/ui/StatusBadge';
 import LoadingSpinner from '../../components/ui/LoadingSpinner';
 
@@ -20,7 +21,7 @@ export default function WalkerUpcoming() {
 
       const { data } = await supabase
         .from('walks')
-        .select('*, dog:dogs(*), client:profiles!client_id(*)')
+        .select('*, dog:dogs(*)')
         .eq('walker_id', profile!.id)
         .eq('payment_status', 'paid')
         .gte('scheduled_date', today)
@@ -28,7 +29,7 @@ export default function WalkerUpcoming() {
         .in('status', ['assigned', 'in_progress'])
         .order('scheduled_date', { ascending: true })
         .order('scheduled_time', { ascending: true });
-      if (data) setWalks(data as Walk[]);
+      if (data) setWalks(await attachWalkPublicProfiles(data as Walk[], ['client']));
       setLoading(false);
     }
     load();

@@ -4,6 +4,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useNav } from '../../contexts/NavContext';
 import { supabase } from '../../lib/supabase';
 import { Walk, Dog as DogType } from '../../lib/types';
+import { attachWalkPublicProfiles } from '../../lib/profilePublic';
 import StatusBadge from '../../components/ui/StatusBadge';
 import LoadingSpinner from '../../components/ui/LoadingSpinner';
 
@@ -20,7 +21,7 @@ export default function ClientDashboard() {
       const [walksRes, dogsRes] = await Promise.all([
         supabase
           .from('walks')
-          .select('*, dog:dogs(*), walker:profiles!walker_id(*)')
+          .select('*, dog:dogs(*)')
           .eq('client_id', profile!.id)
           .eq('payment_status', 'paid')
           .in('status', ['scheduled', 'assigned', 'in_progress'])
@@ -34,7 +35,9 @@ export default function ClientDashboard() {
           .eq('owner_id', profile!.id)
           .order('name'),
       ]);
-      if (walksRes.data) setUpcomingWalks(walksRes.data as Walk[]);
+      if (walksRes.data) {
+        setUpcomingWalks(await attachWalkPublicProfiles(walksRes.data as Walk[], ['walker']));
+      }
       if (dogsRes.data) setDogs(dogsRes.data as DogType[]);
       setLoading(false);
     }
