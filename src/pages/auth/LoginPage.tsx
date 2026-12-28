@@ -102,8 +102,8 @@ export default function LoginPage() {
           Don't have an account?{' '}
           <button
             onClick={() => { setSignupRole('client'); navigate('request-access'); }}
-            className="font-medium text-gold-400 hover:text-gold-500 transition-colors"
-            style={{ color: '#D9BE7C' }}
+            className="font-medium hover:opacity-80 transition-opacity"
+            style={{ color: '#9C7A3C' }}
           >
             Create Account
           </button>
