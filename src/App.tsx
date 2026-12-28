@@ -1,4 +1,6 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { arrivedFromPasswordLink, supabase } from './lib/supabase';
+import SetPasswordPage from './pages/auth/SetPasswordPage';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { ToastProvider } from './contexts/ToastContext';
 import { NavProvider, useNav } from './contexts/NavContext';
@@ -34,6 +36,14 @@ import AdminStayBookings from './pages/admin/AdminStayBookings';
 function AppRouter() {
   const { user, profile, loading, profileError, refreshProfile, signOut } = useAuth();
   const { page, navigate } = useNav();
+  const [needsPassword, setNeedsPassword] = useState(arrivedFromPasswordLink);
+
+  useEffect(() => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY') setNeedsPassword(true);
+    });
+    return () => subscription.unsubscribe();
+  }, []);
 
   useEffect(() => {
     if (loading) return;
@@ -58,6 +68,8 @@ function AppRouter() {
   }, [user, profile, loading]);
 
   if (loading) return <LoadingSpinner className="min-h-screen" />;
+
+  if (user && needsPassword) return <SetPasswordPage onDone={() => setNeedsPassword(false)} />;
 
   if (user && !profile) {
     return (

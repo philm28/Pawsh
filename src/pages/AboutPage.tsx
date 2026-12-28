@@ -38,14 +38,14 @@ export default function AboutPage() {
             <p className="text-gray-600 leading-relaxed">
               Dog owners shouldn't have to choose between a rigid boarding schedule and handing their
               front door code to a stranger from an app they've never heard of. Pawsh connects you with
-              vetted, local walkers and keeps you in the loop the entire time — real-time check-ins,
+              local walkers and keeps you in the loop the entire time — real-time check-ins,
               GPS-stamped visits, and a photo report after every walk.
             </p>
           </div>
 
           <div className="grid sm:grid-cols-3 gap-5">
             {[
-              { icon: ShieldCheck, title: 'Vetted Walkers', desc: 'Every walker is reviewed by our team before they can take on regular clients.' },
+              { icon: ShieldCheck, title: 'Reviewed Walkers', desc: 'Every walker is reviewed by our team before they can take on regular clients.' },
               { icon: Camera, title: 'Proof of Care', desc: 'Photo reports and GPS check-ins on every visit — no guessing.' },
               { icon: Heart, title: 'Built for Dogs', desc: 'Not just walks — check-ins, feeding, and medicine too, whatever your dog needs.' },
             ].map(({ icon: Icon, title, desc }) => (

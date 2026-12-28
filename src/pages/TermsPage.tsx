@@ -37,7 +37,7 @@ const sections = [
   },
   {
     title: '8. Limitation of Liability',
-    body: 'Pawsh strives to connect owners with reliable, vetted walkers, but is not liable for incidents that occur during a walk beyond facilitating a resolution, refund, or reassignment as outlined in these policies.',
+    body: 'Pawsh strives to connect owners with reliable walkers, but is not liable for incidents that occur during a walk beyond facilitating a resolution, refund, or reassignment as outlined in these policies.',
   },
   {
     title: '9. Changes to These Terms',

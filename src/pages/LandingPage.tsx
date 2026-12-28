@@ -1,11 +1,14 @@
-import { CheckCircle, ChevronRight, Clock, CreditCard, PawPrint, Shield, Star, Users, Camera, RefreshCw, ShieldCheck, XCircle } from 'lucide-react';
+import { useState } from 'react';
+import { CheckCircle, ChevronRight, Clock, CreditCard, PawPrint, Shield, Users, Camera, RefreshCw, ShieldCheck, XCircle, Menu, X } from 'lucide-react';
 import { useNav } from '../contexts/NavContext';
 import PawLogo from '../components/ui/PawLogo';
 import ServiceAreaChecker from '../components/ServiceAreaChecker';
 import { BUNDLE_GROUPS, DOG_SITTING_RATES, perWalkPriceCents } from '../lib/bundles';
 
 export default function LandingPage() {
-  const { navigate } = useNav();
+  const { navigate, setSignupRole } = useNav();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const goSignup = (role: 'client' | 'walker') => { setSignupRole(role); navigate('request-access'); };
 
   return (
     <div className="min-h-screen bg-white">
@@ -34,14 +37,32 @@ export default function LandingPage() {
               Sign In
             </button>
             <button
-              onClick={() => navigate('request-access')}
+              onClick={() => goSignup('client')}
               className="text-sm font-semibold px-4 py-2 rounded-xl text-[#2B2620] transition-opacity hover:opacity-90"
               style={{ backgroundColor: '#E8CB80' }}
             >
               Get Started
             </button>
+            <button
+              type="button"
+              className="md:hidden p-2 text-gray-600"
+              aria-label="Menu"
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen(o => !o)}
+            >
+              {menuOpen ? <X size={20} /> : <Menu size={20} />}
+            </button>
           </div>
         </div>
+        {menuOpen && (
+          <div className="md:hidden border-t border-gray-100 bg-white px-4 py-3 flex flex-col gap-3 text-sm font-medium text-gray-600">
+            {[['service-area', 'Service Area'], ['pricing', 'Pricing'], ['how-it-works', 'How it Works'], ['policies', 'Policies']].map(([id, label]) => (
+              <a key={id} href={`#${id}`} onClick={() => setMenuOpen(false)}>{label}</a>
+            ))}
+            <button className="text-left" onClick={() => { setMenuOpen(false); navigate('about'); }}>About</button>
+            <button className="text-left" onClick={() => { setMenuOpen(false); navigate('contact'); }}>Contact</button>
+          </div>
+        )}
       </nav>
 
       {/* Hero */}
@@ -50,7 +71,7 @@ export default function LandingPage() {
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold mb-6 border" style={{ backgroundColor: '#FBF1D9', color: '#9C7A3C', borderColor: '#F2DA8A' }}>
               <div className="w-1.5 h-1.5 rounded-full bg-current" />
-              Professional Dog Walking
+              Dog Walking in Frisco, Dallas &amp; nearby DFW
             </div>
             <h1 className="text-4xl md:font-serif text-5xl font-bold text-[#2B2620] leading-tight mb-5">
               Your dog deserves{' '}
@@ -58,11 +79,11 @@ export default function LandingPage() {
               on every walk
             </h1>
             <p className="text-lg text-gray-500 leading-relaxed mb-8">
-              Book vetted, trusted walkers in minutes. Real-time updates, secure payments, and photo reports after every walk.
+              Book trusted local walkers in minutes. Real-time updates, secure payments, and photo reports after every walk.
             </p>
             <div className="flex flex-col sm:flex-row gap-3">
               <button
-                onClick={() => navigate('request-access')}
+                onClick={() => goSignup('client')}
                 className="flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl text-[#2B2620] font-semibold text-base transition-opacity hover:opacity-90"
                 style={{ backgroundColor: '#E8CB80' }}
               >
@@ -78,8 +99,8 @@ export default function LandingPage() {
             </div>
             <div className="flex items-center gap-6 mt-8 pt-8 border-t border-gray-100">
               {[
-                { value: '100%', label: 'Vetted walkers' },
-                { value: '5-star', label: 'Average rating' },
+                { value: 'Reviewed', label: 'Walker applications' },
+                { value: 'Photo', label: 'Walk reports' },
                 { value: 'Real-time', label: 'Walk updates' },
               ].map(({ value, label }) => (
                 <div key={label}>
@@ -108,11 +129,6 @@ export default function LandingPage() {
                   <div className="text-xs font-semibold text-[#2B2620]">Walk Completed</div>
                   <div className="text-xs text-gray-400">Today, 2:30 PM</div>
                 </div>
-              </div>
-              <div className="flex gap-0.5">
-                {[1,2,3,4,5].map(i => (
-                  <Star key={i} size={12} className="fill-current" style={{ color: '#D9BE7C' }} />
-                ))}
               </div>
             </div>
           </div>
@@ -143,8 +159,8 @@ export default function LandingPage() {
             {[
               {
                 icon: Shield,
-                title: 'Trusted & Vetted Walkers',
-                desc: 'Every walker on Pawsh is reviewed by our team. Accounts are active right away, and we keep an eye on new signups.',
+                title: 'Reviewed Walkers',
+                desc: 'Walkers apply and our team reviews every application before an account is created.',
               },
               {
                 icon: Clock,
@@ -154,7 +170,7 @@ export default function LandingPage() {
               {
                 icon: CreditCard,
                 title: 'Secure Stripe Payments',
-                desc: 'Pay safely via Stripe at the time of booking. Full refunds issued automatically if you need to cancel.',
+                desc: 'Pay safely via Stripe at the time of booking. Cancel a walk at least 24 hours ahead for a full refund.',
               },
             ].map(({ icon: Icon, title, desc }) => (
               <div key={title} className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm">
@@ -214,6 +230,7 @@ export default function LandingPage() {
                   {group.tiers.map(tier => (
                     <div key={tier.id} className="bg-white rounded-2xl border-2 p-6 text-center" style={{ borderColor: '#e5e5e5' }}>
                       <div className="text-sm font-semibold text-gray-500 mb-2">{tier.label}</div>
+                      {tier.walksIncluded === 20 && <div className="text-xs font-semibold mb-1" style={{ color: '#9C7A3C' }}>Weekday daily plan</div>}
                       <div className="text-3xl font-black text-[#2B2620] mb-1">${(tier.monthlyPriceCents / 100).toFixed(0)}</div>
                       <div className="text-xs text-gray-400">per month</div>
                       <div className="text-xs text-gray-500 mt-2">${(perWalkPriceCents(tier) / 100).toFixed(0)} per {tier.durationMinutes}-min walk</div>
@@ -254,7 +271,7 @@ export default function LandingPage() {
           </div>
           <div className="grid md:grid-cols-3 gap-8">
             {[
-              { step: '01', title: 'Create Your Account', desc: 'Sign up instantly as a dog owner or a walker — no waiting on approval to get in and look around.' },
+              { step: '01', title: 'Create Your Account', desc: 'Dog owners sign up instantly. Walkers apply and are reviewed before joining.' },
               { step: '02', title: 'Book a Walk', desc: 'Add your dog, pick a date, time, and duration. Pay securely with your card via Stripe.' },
               { step: '03', title: 'Relax', desc: 'Your walker handles everything. Receive a photo report and check-in updates after the walk.' },
             ].map(({ step, title, desc }) => (
@@ -339,8 +356,8 @@ export default function LandingPage() {
             Walk dogs on your schedule, build a loyal client base, and track your earnings and ratings all in one place.
           </p>
           <button
-            onClick={() => navigate('request-access')}
-            className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl font-semibold text-[#E8CB80] bg-white hover:bg-gray-50 transition-colors"
+            onClick={() => goSignup('walker')}
+            className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl font-semibold text-[#2B2620] bg-white hover:bg-gray-50 transition-colors"
           >
             Apply as a Walker
             <ChevronRight size={18} />
@@ -357,7 +374,7 @@ export default function LandingPage() {
             </div>
             <span className="font-semibold text-sm text-[#2B2620]">Pawsh</span>
           </div>
-          <p className="text-xs text-gray-400">Professional Dog Walking</p>
+          <p className="text-xs text-gray-400">Dog walking in Frisco, Dallas &amp; nearby DFW</p>
           <div className="flex items-center gap-5">
             <button onClick={() => navigate('about')} className="text-xs font-medium text-gray-500 hover:text-gray-700 transition-colors">
               About

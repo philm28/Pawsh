@@ -2,7 +2,8 @@
   command = "npm run build"
   publish = "dist"
 
-# SPA fallback — all paths serve index.html
+# SPA fallback — all paths serve index.html so /terms, /walkers, /signup,
+# and /?page= links all load the same client-side router.
 [[redirects]]
   from = "/*"
   to = "/index.html"
