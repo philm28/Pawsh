@@ -3,17 +3,26 @@ import { Eye, EyeOff } from 'lucide-react';
 import PawLogo from '../../components/ui/PawLogo';
 import { useAuth } from '../../contexts/AuthContext';
 import { useNav } from '../../contexts/NavContext';
+import { supabase } from '../../lib/supabase';
 import { useToast } from '../../contexts/ToastContext';
 
 export default function LoginPage() {
   const { signIn } = useAuth();
-  const { navigate } = useNav();
+  const { navigate, setSignupRole } = useNav();
   const { toast } = useToast();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPw, setShowPw] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+
+  async function handleForgot() {
+    if (!email) return setErrorMsg('Enter your email above, then tap "Forgot password?"');
+    setErrorMsg('');
+    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin });
+    if (error) return setErrorMsg(error.message);
+    toast('If that email has an account, a reset link is on its way.', 'success');
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -72,6 +81,9 @@ export default function LoginPage() {
                 </button>
               </div>
             </div>
+            <button type="button" onClick={handleForgot} className="text-sm font-medium underline" style={{ color: '#9C7A3C' }}>
+              Forgot password?
+            </button>
             <button
               type="submit"
               disabled={loading}
@@ -89,9 +101,9 @@ export default function LoginPage() {
         <p className="text-center text-sm text-gray-500 mt-5">
           Don't have an account?{' '}
           <button
-            onClick={() => navigate('request-access')}
-            className="font-medium text-gold-400 hover:text-gold-500 transition-colors"
-            style={{ color: '#D9BE7C' }}
+            onClick={() => { setSignupRole('client'); navigate('request-access'); }}
+            className="font-medium hover:opacity-80 transition-opacity"
+            style={{ color: '#9C7A3C' }}
           >
             Create Account
           </button>

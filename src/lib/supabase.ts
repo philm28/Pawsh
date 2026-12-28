@@ -3,6 +3,14 @@ import { createClient } from '@supabase/supabase-js';
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
+// Read before createClient, which consumes the URL hash.
+const authHash = window.location.hash;
+const authSearch = window.location.search;
+export const arrivedFromPasswordLink =
+  authHash.includes('type=recovery') ||
+  authHash.includes('type=invite') ||
+  authSearch.includes('type=recovery');
+
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
 export async function callEdgeFunction(path: string, body: object): Promise<Response> {

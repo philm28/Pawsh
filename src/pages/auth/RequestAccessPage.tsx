@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowLeft, Eye, EyeOff, CheckCircle2 } from 'lucide-react';
 import PawLogo from '../../components/ui/PawLogo';
 import ServiceAreaChecker from '../../components/ServiceAreaChecker';
@@ -15,10 +15,19 @@ function toggleInArray(arr: string[], val: string) {
 }
 
 export default function RequestAccessPage() {
-  const { navigate } = useNav();
+  const { navigate, signupRole, setSignupRole } = useNav();
   const { toast } = useToast();
   const { signUp } = useAuth();
-  const [role, setRole] = useState<'client' | 'walker'>('client');
+  const [role, setRole] = useState<'client' | 'walker'>(signupRole);
+
+  useEffect(() => {
+    setRole(signupRole);
+  }, [signupRole]);
+
+  function chooseRole(next: 'client' | 'walker') {
+    setRole(next);
+    setSignupRole(next);
+  }
 
   return (
     <div className="min-h-screen bg-[#FAF7F2] flex items-center justify-center px-4 py-8">
@@ -41,7 +50,7 @@ export default function RequestAccessPage() {
                 <button
                   key={r}
                   type="button"
-                  onClick={() => setRole(r)}
+                  onClick={() => chooseRole(r)}
                   className="py-2.5 px-4 rounded-xl text-sm font-medium border-2 transition-all"
                   style={role === r ? { borderColor: '#E8CB80', color: '#9C7A3C', backgroundColor: '#FBF1D9' } : { borderColor: '#e5e7eb', color: '#4b5563' }}
                 >
@@ -52,7 +61,7 @@ export default function RequestAccessPage() {
           </div>
 
           {role === 'client' ? (
-            <ClientSignupForm navigate={navigate} toast={toast} signUp={signUp} />
+            <ClientSignupForm toast={toast} signUp={signUp} />
           ) : (
             <WalkerApplicationForm navigate={navigate} toast={toast} />
           )}
@@ -69,7 +78,7 @@ export default function RequestAccessPage() {
   );
 }
 
-function ClientSignupForm({ navigate, toast, signUp }: any) {
+function ClientSignupForm({ toast, signUp }: any) {
   const [serviceAreaConfirmed, setServiceAreaConfirmed] = useState(false);
   const [confirmedAddress, setConfirmedAddress] = useState('');
   const [areaNeedsReview, setAreaNeedsReview] = useState(false);
@@ -179,9 +188,9 @@ function ClientSignupForm({ navigate, toast, signUp }: any) {
           />
           <span className="text-xs text-gray-500 leading-relaxed">
             I agree to Pawsh's{' '}
-            <button type="button" onClick={() => navigate('landing')} className="underline font-medium" style={{ color: '#9C7A3C' }}>
+            <a href="/?page=terms" target="_blank" rel="noreferrer" className="underline font-medium" style={{ color: '#9C7A3C' }}>
               pricing, policies &amp; payment terms
-            </button>.
+            </a>.
           </span>
         </label>
         <button
@@ -375,7 +384,7 @@ function WalkerApplicationForm({ navigate, toast }: any) {
           <input type="text" required value={hoursPerWeek} onChange={e => setHoursPerWeek(e.target.value)} placeholder="e.g. 10-15" className={inputClass} />
         </div>
         <div>
-          <label className={labelClass}>Earliest start date <span className="text-gray-400 font-normal">(we start late August)</span></label>
+          <label className={labelClass}>Earliest start date</label>
           <input type="date" required min={new Date().toISOString().split('T')[0]} value={earliestStart} onChange={e => setEarliestStart(e.target.value)} className={inputClass} />
         </div>
         <div>
