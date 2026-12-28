@@ -4,6 +4,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import { supabase, callEdgeFunction } from '../../lib/supabase';
 import { Dog, Walk, WalkRating } from '../../lib/types';
+import { attachWalkPublicProfiles } from '../../lib/profilePublic';
 import StatusBadge from '../../components/ui/StatusBadge';
 import StarRating from '../../components/ui/StarRating';
 import Modal from '../../components/ui/Modal';
@@ -62,7 +63,7 @@ export default function ClientWalks() {
     const [walksRes, dogsRes, ratingsRes, settingsRes] = await Promise.all([
       supabase
         .from('walks')
-        .select('*, dog:dogs(*), walker:profiles!walker_id(*)')
+        .select('*, dog:dogs(*)')
         .eq('client_id', profile!.id)
         .order('scheduled_date', { ascending: false })
         .order('scheduled_time', { ascending: false }),
@@ -70,7 +71,9 @@ export default function ClientWalks() {
       supabase.from('walk_ratings').select('*').eq('client_id', profile!.id),
       supabase.from('app_settings').select('key, value').in('key', ['price_30min', 'price_45min']),
     ]);
-    if (walksRes.data) setWalks(walksRes.data as Walk[]);
+    if (walksRes.data) {
+      setWalks(await attachWalkPublicProfiles(walksRes.data as Walk[], ['walker']));
+    }
     if (dogsRes.data) {
       setDogs(dogsRes.data as Dog[]);
       if (dogsRes.data.length > 0 && !dogId) setDogId(dogsRes.data[0].id);

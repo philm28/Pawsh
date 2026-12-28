@@ -1,4 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "npm:@supabase/supabase-js@2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -59,14 +60,77 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
-    const { client_email, client_name, dog_name, scheduled_date, walker_notes, photo_url } = await req.json();
+    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const authHeader = req.headers.get("Authorization");
+    if (!authHeader) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
-    if (!client_email || !dog_name || !scheduled_date) {
-      return new Response(JSON.stringify({ error: "Missing required fields" }), {
+    const admin = createClient(supabaseUrl, serviceRoleKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
+    const callerClient = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!, {
+      global: { headers: { Authorization: authHeader } },
+    });
+    const { data: { user } } = await callerClient.auth.getUser();
+    if (!user) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const { walk_id, walker_notes, photo_url } = await req.json();
+    if (!walk_id) {
+      return new Response(JSON.stringify({ error: "Missing walk_id" }), {
         status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
+
+    const { data: callerProfile } = await admin.from("profiles").select("role").eq("id", user.id).single();
+    const { data: walk, error: walkError } = await admin
+      .from("walks")
+      .select("id, client_id, walker_id, scheduled_date, walker_notes, photo_url, dog:dogs(name)")
+      .eq("id", walk_id)
+      .maybeSingle();
+
+    if (walkError || !walk) {
+      return new Response(JSON.stringify({ error: "Walk not found" }), {
+        status: 404,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const isAssignedWalker = walk.walker_id === user.id;
+    const isAdmin = callerProfile?.role === "admin";
+    if (!isAssignedWalker && !isAdmin) {
+      return new Response(JSON.stringify({ error: "Forbidden" }), {
+        status: 403,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const { data: client } = await admin
+      .from("profiles")
+      .select("email, full_name")
+      .eq("id", walk.client_id)
+      .maybeSingle();
+
+    if (!client?.email) {
+      return new Response(JSON.stringify({ error: "Client email not found" }), {
+        status: 404,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const dogName = (walk.dog as { name?: string } | null)?.name ?? "Your dog";
+    const notes = walker_notes ?? walk.walker_notes ?? null;
+    const photoUrl = photo_url ?? walk.photo_url ?? null;
 
     const resendKey = Deno.env.get("RESEND_API_KEY");
     const fromAddress = Deno.env.get("FROM_EMAIL") ?? "Pawsh <onboarding@resend.dev>";
@@ -85,14 +149,14 @@ Deno.serve(async (req: Request) => {
       },
       body: JSON.stringify({
         from: fromAddress,
-        to: [client_email],
-        subject: `${dog_name}'s walk is complete!`,
+        to: [client.email],
+        subject: `${dogName}'s walk is complete!`,
         html: walkCompletedHtml(
-          client_name ?? "there",
-          dog_name,
-          scheduled_date,
-          walker_notes ?? null,
-          photo_url ?? null,
+          client.full_name ?? "there",
+          dogName,
+          walk.scheduled_date,
+          notes,
+          photoUrl,
         ),
       }),
     });
